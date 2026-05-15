@@ -32,6 +32,7 @@ from .const import (
     SwitchbotAuthenticationError,
     SwitchbotModel,
     VerticalOscillationAngle,
+    VerticalTiltPosition,
 )
 from .devices.air_purifier import SwitchbotAirPurifier
 from .devices.art_frame import SwitchbotArtFrame
@@ -48,7 +49,7 @@ from .devices.device import (
     fetch_cloud_devices,
 )
 from .devices.evaporative_humidifier import SwitchbotEvaporativeHumidifier
-from .devices.fan import SwitchbotFan, SwitchbotStandingFan
+from .devices.fan import SwitchbotFan, SwitchbotStandingFan, VerticalTiltPosition
 from .devices.humidifier import SwitchbotHumidifier
 from .devices.keypad_vision import SwitchbotKeypadVision
 from .devices.light_strip import (
@@ -134,6 +135,7 @@ __all__ = [
     "SwitchbotSupportedType",
     "SwitchbotVacuum",
     "VerticalOscillationAngle",
+    "VerticalTiltPosition",
     "close_stale_connections",
     "close_stale_connections_by_address",
     "fetch_cloud_devices",

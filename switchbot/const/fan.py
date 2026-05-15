@@ -60,3 +60,16 @@ class VerticalOscillationAngle(Enum):
     ANGLE_30 = 30
     ANGLE_60 = 60
     ANGLE_90 = 95
+
+
+class VerticalTiltPosition(Enum):
+    """Vertical tilt position command values for the Circulator Fan.
+
+    Confirmed from HCI sniff:
+      UP    → 0x01
+      DOWN  → 0x02
+      LEVEL → 0x03
+    """
+    UP    = 1
+    DOWN  = 2
+    LEVEL = 3

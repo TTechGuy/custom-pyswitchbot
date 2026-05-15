@@ -16,6 +16,7 @@ from .fan import (
     NightLightState,
     StandingFanMode,
     VerticalOscillationAngle,
+    VerticalTiltPosition,
 )
 from .light import (
     BulbColorMode,
@@ -150,4 +151,5 @@ __all__ = [
     "SwitchbotAuthenticationError",
     "SwitchbotModel",
     "VerticalOscillationAngle",
+    "VerticalTiltPosition",
 ]

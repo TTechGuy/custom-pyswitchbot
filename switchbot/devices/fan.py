@@ -12,6 +12,7 @@ from ..const.fan import (
     NightLightState,
     StandingFanMode,
     VerticalOscillationAngle,
+    VerticalTiltPosition,
 )
 from .device import (
     DEVICE_GET_BASIC_SETTINGS_KEY,
@@ -50,6 +51,10 @@ COMMAND_SET_STANDING_FAN_MODE = {
 COMMAND_SET_PERCENTAGE = f"{COMMAND_HEAD}0302"  #  +speed
 COMMAND_GET_BASIC_INFO = "570f428102"
 
+# Vertical tilt position — confirmed from HCI sniff
+# Format: 57 0f 41 02 04 ff <tilt>
+#   up=0x01, down=0x02, level=0x03
+COMMAND_SET_VERTICAL_TILT = f"{COMMAND_HEAD}0204ff"  # + tilt byte
 
 class SwitchbotFan(SwitchbotSequenceDevice):
     """Representation of a Switchbot Circulator Fan."""
@@ -122,7 +127,7 @@ class SwitchbotFan(SwitchbotSequenceDevice):
 
     @update_after_operation
     async def set_oscillation(self, oscillating: bool) -> bool:
-        """Send command to set fan oscillation"""
+        """Send command to set fan oscillation."""
         cmd = (
             self._command_start_oscillation
             if oscillating
@@ -153,6 +158,64 @@ class SwitchbotFan(SwitchbotSequenceDevice):
         result = await self._send_command(cmd)
         return self._check_command_result(result, 0, {1})
 
+    @update_after_operation
+    async def set_horizontal_oscillation_angle(
+        self, angle: HorizontalOscillationAngle | int
+    ) -> bool:
+        """Set horizontal oscillation angle (30 / 60 / 90 degrees).
+
+        Confirmed command format: 57 0f 41 02 02 <angle> ff ff ff
+          30° → 0x1e, 60° → 0x3c, 90° → 0x5a
+        """
+        value = HorizontalOscillationAngle(angle).value
+        cmd = f"{COMMAND_SET_OSCILLATION_PARAMS}{value:02X}FFFFFF"
+        result = await self._send_command(cmd)
+        return self._check_command_result(result, 0, {1})
+
+    @update_after_operation
+    async def set_vertical_oscillation_angle(
+        self, angle: VerticalOscillationAngle | int
+    ) -> bool:
+        """Set vertical oscillation angle (30 / 60 / 90 degrees).
+
+        Confirmed command format: 57 0f 41 02 02 ff ff <angle> ff
+          30° → 0x1e, 60° → 0x3c, 90° → 0x5f
+        Note: 90° maps to byte 0x5F (95), not 0x5A (90) — the firmware
+        interprets 0x5A as an axis halt on the vertical axis.
+        """
+        value = VerticalOscillationAngle(angle).value
+        cmd = f"{COMMAND_SET_OSCILLATION_PARAMS}FFFF{value:02X}FF"
+        result = await self._send_command(cmd)
+        return self._check_command_result(result, 0, {1})
+
+    @update_after_operation
+    async def set_night_light(self, state: NightLightState | int) -> bool:
+        """Set night-light state (LEVEL_1 = bright, LEVEL_2 = soft, OFF).
+
+        Confirmed command format: 57 0f 41 05 02 <state> ff ff
+          LEVEL_1 (bright) → 0x01
+          LEVEL_2 (soft)   → 0x02
+          OFF              → 0x03
+        """
+        value = NightLightState(state).value
+        cmd = f"{COMMAND_SET_NIGHT_LIGHT}{value:02X}FFFF"
+        result = await self._send_command(cmd)
+        return self._check_command_result(result, 0, {1})
+
+    @update_after_operation
+    async def set_vertical_tilt(self, position: VerticalTiltPosition | int) -> bool:
+        """Set vertical tilt position (UP, LEVEL, DOWN).
+
+        Confirmed command format: 57 0f 41 02 04 ff <tilt>
+          UP    → 0x01
+          DOWN  → 0x02
+          LEVEL → 0x03
+        """
+        value = VerticalTiltPosition(position).value
+        cmd = f"{COMMAND_SET_VERTICAL_TILT}{value:02X}"
+        result = await self._send_command(cmd)
+        return self._check_command_result(result, 0, {1})
+
     def get_current_percentage(self) -> Any:
         """Return cached percentage."""
         return self._get_adv_value("speed")
@@ -177,6 +240,10 @@ class SwitchbotFan(SwitchbotSequenceDevice):
         """Return cached mode."""
         return self._get_adv_value("mode")
 
+    def get_night_light_state(self) -> int | None:
+        """Return cached night light state."""
+        return self._get_adv_value("nightLight")
+
 
 class SwitchbotStandingFan(SwitchbotFan):
     """Representation of a Switchbot Standing Fan (FAN2)."""
@@ -185,42 +252,3 @@ class SwitchbotStandingFan(SwitchbotFan):
     _command_set_mode: ClassVar[dict[str, str]] = COMMAND_SET_STANDING_FAN_MODE
     _command_start_oscillation: ClassVar[str] = COMMAND_START_OSCILLATION_ALL_AXES
     _command_stop_oscillation: ClassVar[str] = COMMAND_STOP_OSCILLATION_ALL_AXES
-
-    @update_after_operation
-    async def set_horizontal_oscillation_angle(
-        self, angle: HorizontalOscillationAngle | int
-    ) -> bool:
-        """Set horizontal oscillation angle (30 / 60 / 90 degrees)."""
-        value = HorizontalOscillationAngle(angle).value
-        cmd = f"{COMMAND_SET_OSCILLATION_PARAMS}{value:02X}FFFFFF"
-        result = await self._send_command(cmd)
-        return self._check_command_result(result, 0, {1})
-
-    @update_after_operation
-    async def set_vertical_oscillation_angle(
-        self, angle: VerticalOscillationAngle | int
-    ) -> bool:
-        """
-        Set vertical oscillation angle (30 / 60 / 90 degrees).
-
-        The device uses a different byte encoding on the vertical axis than
-        on the horizontal one — 90° maps to byte 0x5F (95), not 0x5A (90),
-        which the firmware interprets as an axis halt. Use
-        `VerticalOscillationAngle` (or the raw byte values 30 / 60 / 95).
-        """
-        value = VerticalOscillationAngle(angle).value
-        cmd = f"{COMMAND_SET_OSCILLATION_PARAMS}FFFF{value:02X}FF"
-        result = await self._send_command(cmd)
-        return self._check_command_result(result, 0, {1})
-
-    @update_after_operation
-    async def set_night_light(self, state: NightLightState | int) -> bool:
-        """Set night-light state (LEVEL_1, LEVEL_2, OFF)."""
-        value = NightLightState(state).value
-        cmd = f"{COMMAND_SET_NIGHT_LIGHT}{value:02X}FFFF"
-        result = await self._send_command(cmd)
-        return self._check_command_result(result, 0, {1})
-
-    def get_night_light_state(self) -> int | None:
-        """Return cached night light state."""
-        return self._get_adv_value("nightLight")
