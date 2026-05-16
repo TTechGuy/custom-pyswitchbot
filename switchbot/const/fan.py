@@ -67,9 +67,9 @@ class VerticalTiltPosition(Enum):
 
     Confirmed from HCI sniff:
       UP    → 0x01
-      DOWN  → 0x02
-      LEVEL → 0x03
+      LEVEL → 0x02
+      DOWN  → 0x03
     """
     UP    = 1
-    DOWN  = 2
-    LEVEL = 3
+    LEVEL = 2
+    DOWN  = 3
